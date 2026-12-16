@@ -1,0 +1,21 @@
+{
+  "name": "note",
+  "version": "1.0.0",
+  "description": "สมุดจดแบบหนังสือ เก็บข้อมูลใน data/notes.xlsx",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nttk-aun/-note.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nttk-aun/-note/issues"
+  },
+  "homepage": "https://github.com/nttk-aun/-note#readme",
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "private": true
+}

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สมุดจด</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'><rect width='10' height='14' rx='.6' fill='%23161616'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wdth,wght@62.5..100,300..700&family=Oswald:wght@300..600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8e7e3;--ink:#161616;--paper:#f8f7f3;--muted:#8b8a85;--rule:#e6e4de;--lh:34px;
+  --leather:#161616 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --display:Oswald,'Noto Sans Thai',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:'Noto Sans Thai',sans-serif;font-weight:400;color:var(--ink);min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px 16px;
+  background:radial-gradient(ellipse at 50% 40%,#f1f0ec,var(--bg) 70%);
+}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:3px}
+.display{font-family:var(--display);font-stretch:68%;font-weight:600;letter-spacing:.01em}
+.kicker{font-family:Oswald,sans-serif;font-size:11px;font-weight:400;letter-spacing:.38em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- closed notebook ---------- */
+.closed{display:flex;align-items:center;gap:clamp(40px,8vw,110px)}
+.cover{
+  position:relative;border:0;padding:0;width:min(400px,68vw);aspect-ratio:5/7;border-radius:3px;background:var(--leather);
+  box-shadow:inset 7px 0 10px -8px rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.03),0 2px 2px rgba(0,0,0,.18),0 26px 50px -18px rgba(0,0,0,.45);
+  transform-origin:left center;transition:transform .8s cubic-bezier(.5,.05,.3,1),opacity .8s;
+}
+.cover:hover{transform:translateY(-3px)}
+.cover span{position:absolute;right:28px;bottom:26px;font-family:Oswald,sans-serif;font-size:12px;letter-spacing:.5em;color:rgba(255,255,255,.07);text-shadow:0 -1px 0 rgba(0,0,0,.7)}
+.cover.opening{transform:perspective(1600px) rotateY(-120deg);opacity:0}
+.pencil{position:relative;width:11px;height:min(470px,62vh);margin-top:30px;border-radius:0 0 2px 2px;
+  background:linear-gradient(90deg,#2b2b2b,#141414 55%,#0b0b0b);filter:drop-shadow(5px 7px 6px rgba(0,0,0,.18))}
+.pencil::before{content:"";position:absolute;bottom:100%;left:0;width:11px;height:30px;background:linear-gradient(90deg,#333,#161616 60%);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.hint{position:fixed;bottom:28px;left:0;right:0;text-align:center}
+body.is-open .closed,body.is-open .hint,body:not(.is-open) .stage,body:not(.is-open) .nav{display:none}
+body.is-open .stage{animation:rise .5s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.985)}}
+
+/* ---------- open notebook ---------- */
+.stage{position:relative;width:min(1080px,92vw);height:min(740px,80vh)}
+.book{position:relative;width:100%;height:100%;display:flex;perspective:2600px;padding:12px;border-radius:3px;background:var(--leather);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.03),0 2px 2px rgba(0,0,0,.18),0 30px 60px -22px rgba(0,0,0,.45)}
+.book::after{content:"";position:absolute;top:12px;bottom:12px;left:50%;width:70px;transform:translateX(-50%);pointer-events:none;z-index:4;
+  background:linear-gradient(90deg,transparent,rgba(0,0,0,.05) 40%,rgba(0,0,0,.13) 50%,rgba(0,0,0,.05) 60%,transparent)}
+.book.one::after{display:none}
+
+.page{flex:1;min-width:0;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:40px 44px 52px;background:var(--paper)}
+.page.left{border-radius:1px 0 0 1px;box-shadow:inset -24px 0 30px -24px rgba(0,0,0,.22),-1px 1px 0 #e4e2dc,-2px 2px 0 var(--paper),-3px 3px 0 #dbd9d2}
+.page.right{border-radius:0 1px 1px 0;box-shadow:inset 24px 0 30px -24px rgba(0,0,0,.22),1px 1px 0 #e4e2dc,2px 2px 0 var(--paper),3px 3px 0 #dbd9d2}
+.page.single{border-radius:1px;box-shadow:inset 20px 0 26px -22px rgba(0,0,0,.18),2px 2px 0 #dbd9d2}
+.pno{position:absolute;bottom:20px;font-family:Oswald,sans-serif;font-size:12px;letter-spacing:.2em;color:var(--muted)}
+.left .pno{left:44px}.right .pno{right:44px}.single .pno{left:0;right:0;text-align:center}
+
+/* flipping leaf */
+.leaf{position:absolute;top:12px;bottom:12px;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.45,.05,.3,1);z-index:5}
+.leaf.fwd{left:50%;right:12px;transform-origin:left center}
+.leaf.fwd.go{transform:rotateY(-180deg)}
+.leaf.back{left:12px;right:50%;transform-origin:right center}
+.leaf.back.go{transform:rotateY(180deg)}
+.one .leaf.fwd,.leaf.in{left:12px;right:12px;transform-origin:left center}
+.leaf.in{transform:rotateY(-180deg)}
+.leaf.in.go{transform:rotateY(0)}
+.face{position:absolute;inset:0;backface-visibility:hidden;display:flex}
+.face.backf{transform:rotateY(180deg)}
+.face .page{pointer-events:none}
+
+/* ---------- contents ---------- */
+.page h1{margin:6px 0 0;font-size:64px;line-height:1}
+.sub{color:var(--muted);font-size:14px;margin:10px 0 26px}
+.tools{display:flex;gap:18px;align-items:flex-end;margin-bottom:10px;flex-wrap:wrap}
+.search{flex:1;min-width:150px;border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;font-size:15px;padding:6px 0}
+.search:focus{outline:none}
+.search::placeholder{color:#b1afa9}
+.chips{display:flex;gap:14px}
+.chip{border:0;background:none;padding:6px 0;font-size:14px;color:var(--muted);border-bottom:1px solid transparent}
+.chip[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.toc{list-style:none;margin:6px 0 0;padding:0;flex:1;overflow:auto;scrollbar-width:thin}
+.toc button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:baseline;gap:14px;width:100%;padding:13px 2px;border-bottom:1px solid var(--rule);transition:padding .15s}
+.toc button:hover{padding-left:8px}
+.toc button:focus-visible{outline:1.5px solid var(--ink)}
+.toc .num{font-family:Oswald,sans-serif;font-size:13px;color:var(--muted);width:24px;flex:none}
+.toc .t{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.toc .a{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.toc .ty{font-size:12px;color:var(--muted);letter-spacing:.1em;flex:none;margin-left:auto}
+.empty{color:var(--muted);padding:30px 0;font-size:15px}
+.add{display:flex;gap:10px;margin-top:22px}
+.add button{border:1px solid var(--ink);border-radius:0;padding:11px 22px;font-size:14px;letter-spacing:.06em;background:var(--ink);color:var(--paper);transition:opacity .15s}
+.add button + button{background:transparent;color:var(--ink)}
+.add button:hover{opacity:.8}
+
+/* ---------- page ---------- */
+.head{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--muted)}
+.head .ty{color:var(--ink);letter-spacing:.12em}
+.del{margin-left:auto;border:0;background:none;color:var(--muted);font-size:13px;padding:2px 0}
+.del:hover{color:var(--ink);text-decoration:underline}
+.title{border:0;background:transparent;color:var(--ink);padding:14px 0 6px;width:100%;font-size:46px;line-height:1.15}
+.title:focus{outline:none}
+.title::placeholder{color:#c9c7c0}
+.meta{display:flex;gap:22px;margin-top:8px}
+.meta label{display:flex;align-items:baseline;gap:10px;flex:1;min-width:0;border-bottom:1px solid var(--rule);padding:4px 0;font-size:12px;color:var(--muted);letter-spacing:.08em}
+.meta label.k{flex:0 0 110px}
+.meta input{border:0;background:transparent;font:inherit;font-size:15px;letter-spacing:0;color:var(--ink);min-width:0;flex:1}
+.meta input:focus{outline:none}
+textarea.body{flex:1;margin-top:18px;resize:none;border:0;outline:0;padding:0;color:var(--ink);font-family:inherit;font-size:16px;line-height:var(--lh);white-space:pre-wrap;scrollbar-width:thin;
+  background:transparent repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px),#dfdcd4 calc(var(--lh) - 1px) var(--lh));background-attachment:local}
+textarea.body::placeholder{color:#c9c7c0}
+.blank{justify-content:center;align-items:flex-start}
+.blank h2{margin:8px 0 0;font-size:44px;color:#c9c7c0}
+
+/* ---------- bottom bar ---------- */
+.nav{display:flex;align-items:center;gap:6px;color:#55544f;font-size:14px}
+.nav button{border:0;background:none;padding:8px 12px;color:#55544f;letter-spacing:.04em}
+.nav button:hover:not(:disabled){color:var(--ink)}
+.nav button:disabled{opacity:.25;cursor:default}
+.nav .arrow{font-family:Oswald,sans-serif;font-size:18px}
+#info{min-width:120px;text-align:center;font-family:Oswald,sans-serif;font-size:13px;letter-spacing:.18em}
+.nav .sep{width:1px;height:14px;background:#c8c6bf;margin:0 6px}
+.status{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);font-size:13px;padding:9px 16px}
+.status[hidden]{display:none}
+
+@media (max-width:760px){
+  .pencil{display:none}
+  .stage{width:94vw;height:76vh}
+  .page{padding:28px 24px 46px}
+  .page h1{font-size:52px}
+  .title{font-size:36px}
+  .left .pno,.right .pno{left:0;right:0;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){.leaf,.cover{transition:none}body.is-open .stage{animation:none}}
+</style>
+</head>
+<body>
+<div class="closed">
+  <button class="cover" id="cover" aria-label="เปิดสมุด"><span>NOTES</span></button>
+  <div class="pencil" aria-hidden="true"></div>
+</div>
+<div class="hint kicker">แตะเพื่อเปิด</div>
+
+<div class="stage"><div class="book" id="book"></div></div>
+<nav class="nav">
+  <button class="arrow" id="prev" aria-label="หน้าก่อน">←</button>
+  <span id="info" aria-live="polite"></span>
+  <button class="arrow" id="next" aria-label="หน้าถัดไป">→</button>
+  <span class="sep"></span>
+  <button id="home">สารบัญ</button>
+  <button id="close">ปิดสมุด</button>
+</nav>
+<div class="status" id="status" role="status" hidden></div>
+<script>
+const KEY = 'notebook.v1'; // browser copy: safety net if the server is down
+const book = document.getElementById('book'), info = document.getElementById('info'), statusEl = document.getElementById('status');
+let notes = [], cur = 0, busy = false, q = '', filter = 'all', tocRefresh = () => {};
+let online = true, dirty = false, saving = false, timer = null;
+
+const per = () => matchMedia('(max-width:760px)').matches ? 1 : 2;
+const count = () => notes.length + 1; // page 0 = สารบัญ, page i = notes[i-1]
+const lastStart = () => Math.floor(count() / per()) * per(); // last spread may hold the blank "add" page
+const uid = () => crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now().toString(36);
+const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const thDate = t => new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+const pad = n => String(n).padStart(2, '0');
+const isOpen = () => document.body.classList.contains('is-open');
+
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+  return e;
+}
+
+/* ---------- saving (to data/notes.xlsx through server.js) ---------- */
+// only problems are shown; a normal save is silent
+function showError(msg) { statusEl.textContent = msg || ''; statusEl.hidden = !msg; }
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(notes));
+  if (!online) return;
+  dirty = true;
+  clearTimeout(timer); timer = setTimeout(flush, 600);
+}
+
+async function flush() {
+  if (!online || saving || !dirty) return;
+  clearTimeout(timer);
+  saving = true; dirty = false;
+  let retry = 0;
+  try {
+    const r = await fetch('/api/notes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(notes) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'บันทึกไม่สำเร็จ');
+    showError('');
+  } catch (e) {
+    dirty = true; retry = 5000;
+    showError(e instanceof TypeError ? 'บันทึกไม่ได้ กำลังลองใหม่…' : e.message);
+  }
+  saving = false;
+  if (dirty) timer = setTimeout(flush, retry || 600);
+}
+
+async function boot() {
+  let local = [];
+  try { local = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+  try {
+    const r = await fetch('/api/notes', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    notes = await r.json();
+    if (!notes.length && local.length) { notes = local; save(); } // first run: move notes kept in this browser into the file
+    else localStorage.setItem(KEY, JSON.stringify(notes));
+  } catch {
+    online = false; notes = Array.isArray(local) ? local : [];
+    showError('บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น');
+  }
+  render();
+}
+
+/* ---------- pages ---------- */
+function pageEl(i, side) {
+  const p = h('div', { className: 'page ' + side });
+  p.dataset.i = i;
+  if (i === 0) tocPage(p);
+  else if (i < count()) notePage(p, notes[i - 1], i);
+  else if (i === count()) blankPage(p);
+  if (i > 0 && i <= count()) p.append(h('div', { className: 'pno' }, pad(i)));
+  return p;
+}
+
+const addButtons = () => h('div', { className: 'add' },
+  h('button', { onclick: () => add('song') }, '+ เพลง'),
+  h('button', { onclick: () => add('note') }, '+ บันทึก'));
+
+function tocPage(p) {
+  const list = h('ol', { className: 'toc' });
+  const sub = h('div', { className: 'sub' });
+  const fill = () => {
+    const s = q.trim().toLowerCase();
+    list.replaceChildren(...notes.map((n, k) => [n, k])
+      .filter(([n]) => (filter === 'all' || n.type === filter) && (!s || [n.title, n.artist, n.body].join(' ').toLowerCase().includes(s)))
+      .map(([n, k]) => h('li', {}, h('button', { onclick: () => goTo(k + 1) },
+        h('span', { className: 'num' }, pad(k + 1)),
+        h('span', { className: 't' }, n.title || 'ไม่มีชื่อ'),
+        h('span', { className: 'a' }, n.artist || ''),
+        h('span', { className: 'ty' }, n.type === 'song' ? 'เพลง' : 'บันทึก')))));
+    if (!list.children.length) list.append(h('li', { className: 'empty' }, notes.length ? 'ไม่พบ' : 'ยังไม่มีอะไรในสมุด'));
+    const songs = notes.filter(n => n.type === 'song').length;
+    sub.textContent = `${songs} เพลง · ${notes.length - songs} บันทึก`;
+  };
+  const chip = (v, label) => h('button', { className: 'chip', 'aria-pressed': String(filter === v),
+    onclick: e => { filter = v; p.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); fill(); } }, label);
+  fill();
+  tocRefresh = fill;
+  p.append(h('div', { className: 'kicker' }, 'Contents'), h('h1', { className: 'display' }, 'สารบัญ'), sub,
+    h('div', { className: 'tools' },
+      h('input', { className: 'search', type: 'search', placeholder: 'ค้นหา', 'aria-label': 'ค้นหา', value: q, oninput: e => { q = e.target.value; fill(); } }),
+      h('div', { className: 'chips' }, chip('all', 'ทั้งหมด'), chip('song', 'เพลง'), chip('note', 'บันทึก'))),
+    list, addButtons());
+}
+
+function notePage(p, n, i) {
+  const song = n.type === 'song';
+  const set = k => e => { n[k] = e.target.value; n.updated = Date.now(); save(); if (k === 'title' || k === 'artist') tocRefresh(); };
+  const field = (cls, label, k) => h('label', { className: cls }, label, h('input', { value: n[k] || '', oninput: set(k) }));
+  p.append(
+    h('div', { className: 'head' },
+      h('span', { className: 'ty' }, song ? 'เพลง' : 'บันทึก'),
+      h('span', {}, thDate(n.updated)),
+      h('button', { className: 'del', onclick: () => del(i) }, 'ลบ')),
+    h('input', { className: 'title display', placeholder: song ? 'ชื่อเพลง' : 'หัวข้อ', 'aria-label': song ? 'ชื่อเพลง' : 'หัวข้อ', value: n.title, oninput: set('title') }),
+    ...(song ? [h('div', { className: 'meta' }, field('', 'ศิลปิน', 'artist'), field('k', 'คีย์', 'key'))] : []),
+    h('textarea', { className: 'body', placeholder: song ? 'เนื้อเพลง / คอร์ด' : 'เขียนอะไรก็ได้', 'aria-label': 'เนื้อหา', value: n.body || '', oninput: set('body') }));
+}
+
+function blankPage(p) { p.classList.add('blank'); p.append(h('div', { className: 'kicker' }, 'Blank'), h('h2', { className: 'display' }, 'หน้าว่าง'), addButtons()); }
+
+function add(type) {
+  notes.push({ id: uid(), type, title: '', artist: '', key: '', body: '', updated: Date.now() });
+  save();
+  goTo(notes.length, true);
+}
+
+function del(i) {
+  const n = notes[i - 1];
+  if (!confirm(`ลบ "${n.title || 'ไม่มีชื่อ'}"? ลบแล้วกู้คืนไม่ได้`)) return;
+  notes.splice(i - 1, 1);
+  save();
+  cur = Math.min(cur, lastStart());
+  render();
+}
+
+/* ---------- navigation ---------- */
+const slots = start => per() === 1 ? [[start, 'single']] : [[start, 'left'], [start + 1, 'right']];
+
+function render() {
+  book.className = 'book' + (per() === 1 ? ' one' : '');
+  book.replaceChildren(...slots(cur).map(([i, s]) => pageEl(i, s)));
+  const shown = slots(cur).filter(([i]) => i < count()).map(([i]) => i === 0 ? 'สารบัญ' : pad(i));
+  info.textContent = `${shown.join('–') || '—'} / ${pad(notes.length)}`;
+  document.getElementById('prev').disabled = cur <= 0;
+  document.getElementById('next').disabled = cur >= lastStart();
+}
+
+function goTo(i, focus) {
+  const t = Math.floor(i / per()) * per();
+  const done = () => { if (focus) book.querySelector(`.page[data-i="${i}"] .title`)?.focus(); };
+  if (t !== cur && Math.abs(t - cur) === per()) return flip(Math.sign(t - cur), done);
+  cur = t; render(); done();
+}
+
+function flip(dir, after) {
+  const P = per(), from = cur, to = cur + dir * P;
+  if (busy || to < 0 || to > lastStart()) return;
+  if (reduced()) { cur = to; render(); after?.(); return; }
+  busy = true;
+  let base, front, back = null, cls;
+  if (P === 2 && dir > 0) { base = [[from, 'left'], [to + 1, 'right']]; front = [from + 1, 'right']; back = [to, 'left']; cls = 'fwd'; }
+  else if (P === 2) { base = [[to, 'left'], [from + 1, 'right']]; front = [from, 'left']; back = [to + 1, 'right']; cls = 'back'; }
+  else if (dir > 0) { base = [[to, 'single']]; front = [from, 'single']; cls = 'fwd'; }
+  else { base = [[from, 'single']]; front = [to, 'single']; cls = 'in'; }
+  book.replaceChildren(...base.map(([i, s]) => pageEl(i, s)));
+  const leaf = h('div', { className: 'leaf ' + cls },
+    h('div', { className: 'face front' }, pageEl(...front)),
+    back && h('div', { className: 'face backf' }, pageEl(...back)));
+  book.append(leaf);
+  leaf.getBoundingClientRect(); // commit start transform before animating
+  leaf.classList.add('go');
+  let ended = false;
+  const end = () => { if (ended) return; ended = true; busy = false; cur = to; render(); after?.(); };
+  leaf.addEventListener('transitionend', e => { if (e.target === leaf) end(); });
+  setTimeout(end, 1100); // fallback if transitionend never fires
+}
+
+/* ---------- open / close the cover ---------- */
+const cover = document.getElementById('cover');
+function openBook() {
+  if (isOpen() || cover.classList.contains('opening')) return;
+  cover.classList.add('opening');
+  setTimeout(() => { document.body.classList.add('is-open'); cover.classList.remove('opening'); }, reduced() ? 0 : 650);
+}
+function closeBook() { flush(); document.body.classList.remove('is-open'); cover.focus(); }
+cover.onclick = openBook;
+document.getElementById('close').onclick = closeBook;
+
+document.getElementById('prev').onclick = () => flip(-1);
+document.getElementById('next').onclick = () => flip(1);
+document.getElementById('home').onclick = () => goTo(0);
+const typing = t => /^(INPUT|TEXTAREA)$/.test(t.tagName);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); flush(); return; }
+  if (!isOpen()) { if (e.key === 'ArrowRight') openBook(); return; }
+  if (typing(e.target)) return;
+  if (e.key === 'ArrowRight') flip(1);
+  if (e.key === 'ArrowLeft') flip(-1);
+});
+addEventListener('beforeunload', e => { if (dirty || saving) e.preventDefault(); });
+let sx = null;
+book.addEventListener('touchstart', e => { sx = typing(e.target) ? null : e.touches[0].clientX; }, { passive: true });
+book.addEventListener('touchend', e => {
+  if (sx == null) return;
+  const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if (Math.abs(dx) > 60) flip(dx < 0 ? 1 : -1);
+});
+let lastPer = per();
+addEventListener('resize', () => { if (per() !== lastPer) { lastPer = per(); cur = Math.floor(cur / lastPer) * lastPer; render(); } });
+boot();
+</script>
+</body>
+</html>
