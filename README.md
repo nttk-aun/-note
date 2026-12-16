@@ -14,11 +14,22 @@
 ## ตั้งค่าออนไลน์ (ครั้งเดียว)
 
 1. Vercel → โปรเจค `-note` → **Storage** → **Create Database** → **Blob** → ตั้งชื่อ → **Create** แล้วเชื่อมกับโปรเจคนี้ (Vercel จะเพิ่ม `BLOB_READ_WRITE_TOKEN` ให้เอง)
-2. **Settings** → **Environment Variables** → เพิ่ม `NOTE_PASSWORD` = รหัสสมุดที่ต้องการ
-3. **Settings** → **Deployment Protection** → ปิด **Vercel Authentication**
-4. **Deployments** → deploy ล่าสุด → **Redeploy** (ให้ค่าข้อ 1–2 มีผล)
+2. **Settings** → **Deployment Protection** → ปิด **Vercel Authentication**
+3. **Deployments** → deploy ล่าสุด → **Redeploy** (ให้ข้อ 1 มีผล)
 
-เปิดเว็บครั้งแรกในแต่ละเครื่อง ใส่รหัสครั้งเดียว เบราว์เซอร์จะจำไว้ ครั้งแรกที่บันทึก สมุดออนไลน์จะเริ่มจากหน้าที่อยู่ใน `data/notes.xlsx` ของ repo
+ครั้งแรกที่บันทึก สมุดออนไลน์จะเริ่มจากหน้าที่อยู่ใน `data/notes.xlsx` ของ repo
+
+## รหัสสมุด
+
+เปิดเว็บจะมีกล่องกรอกรหัส 6 หลัก กรอกครบแล้วตรวจเอง ผิดใส่ใหม่ได้ไม่จำกัด
+ปลดล็อกแล้วอยู่ได้ 4 ชั่วโมง หรือจนปิดแท็บ แล้วต้องใส่ใหม่
+
+ในโค้ดเก็บแค่ค่า hash ของรหัส (`CODE_HASH` ใน `lib/notes.js` และ `public/index.html` ต้องตรงกัน)
+เปลี่ยนรหัส: สร้าง hash ใหม่แล้วแทนค่าทั้งสองที่
+
+```
+node -e "console.log(require('crypto').createHash('sha256').update('note:' + process.argv[1]).digest('hex'))" 123456
+```
 
 ## ใช้ในเครื่อง
 

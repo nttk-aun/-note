@@ -27,24 +27,27 @@ button{font:inherit;cursor:pointer;color:inherit}
 .kicker{font-family:Oswald,sans-serif;font-size:11px;font-weight:400;letter-spacing:.38em;text-transform:uppercase;color:var(--muted)}
 
 /* ---------- closed notebook ---------- */
-.closed{display:flex;align-items:center;gap:clamp(40px,8vw,110px)}
+.closed{display:flex;align-items:flex-start;gap:clamp(40px,8vw,110px)}
+.closed .col{display:flex;flex-direction:column;align-items:center;gap:22px}
 .cover{
-  position:relative;border:0;padding:0;width:min(400px,68vw);aspect-ratio:5/7;border-radius:3px;background:var(--leather);
+  position:relative;border:0;padding:0;width:min(400px,68vw,calc((100vh - 230px) * 5 / 7));aspect-ratio:5/7;border-radius:3px;background:var(--leather);
   box-shadow:inset 7px 0 10px -8px rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.03),0 2px 2px rgba(0,0,0,.18),0 26px 50px -18px rgba(0,0,0,.45);
   transform-origin:left center;transition:transform .8s cubic-bezier(.5,.05,.3,1),opacity .8s;
 }
 .cover:hover{transform:translateY(-3px)}
 .cover span{position:absolute;right:28px;bottom:26px;font-family:Oswald,sans-serif;font-size:12px;letter-spacing:.5em;color:rgba(255,255,255,.07);text-shadow:0 -1px 0 rgba(0,0,0,.7)}
 .cover.opening{transform:perspective(1600px) rotateY(-120deg);opacity:0}
-.pencil{position:relative;width:11px;height:min(470px,62vh);margin-top:30px;border-radius:0 0 2px 2px;
+.pencil{position:relative;width:11px;height:min(470px,62vh);margin-top:60px;border-radius:0 0 2px 2px;
   background:linear-gradient(90deg,#2b2b2b,#141414 55%,#0b0b0b);filter:drop-shadow(5px 7px 6px rgba(0,0,0,.18))}
 .pencil::before{content:"";position:absolute;bottom:100%;left:0;width:11px;height:30px;background:linear-gradient(90deg,#333,#161616 60%);clip-path:polygon(50% 0,100% 100%,0 100%)}
-.hint{position:fixed;bottom:28px;left:0;right:0;text-align:center}
-.lock{position:fixed;bottom:22px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+.hint{text-align:center}
+.lock{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
 .lock[hidden],body.locked .hint{display:none}
-.lock input{border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;font-size:15px;padding:6px 2px;width:180px;text-align:center}
-.lock input:focus{outline:none}
-.lock button{border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:7px 18px;font-size:14px}
+.code{display:flex;gap:10px}
+.code input{width:46px;height:56px;border:1px solid #c9c7c0;border-radius:0;background:transparent;text-align:center;font-family:Oswald,sans-serif;font-size:22px;color:var(--ink);transition:border-color .15s}
+.code input:focus{outline:none;border-color:var(--ink)}
+.code.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 .lock small{width:100%;text-align:center;color:#a8402f;font-size:13px;min-height:1.2em}
 body.is-open .closed,body.is-open .hint,body:not(.is-open) .stage,body:not(.is-open) .nav{display:none}
 body.is-open .stage{animation:rise .5s ease-out}
@@ -145,15 +148,16 @@ textarea.body::placeholder{color:#c9c7c0}
 </head>
 <body>
 <div class="closed">
-  <button class="cover" id="cover" aria-label="เปิดสมุด"><span>NOTES</span></button>
+  <div class="col">
+    <button class="cover" id="cover" aria-label="เปิดสมุด"><span>NOTES</span></button>
+    <div class="hint kicker">แตะเพื่อเปิด</div>
+    <div class="lock" id="lock" hidden>
+      <div class="code" id="code" role="group" aria-label="รหัสสมุด 6 หลัก"></div>
+      <small id="lockMsg" role="alert"></small>
+    </div>
+  </div>
   <div class="pencil" aria-hidden="true"></div>
 </div>
-<div class="hint kicker">แตะเพื่อเปิด</div>
-<form class="lock" id="lock" hidden>
-  <input id="lockInput" type="password" placeholder="รหัสสมุด" aria-label="รหัสสมุด" autocomplete="current-password">
-  <button>เปิด</button>
-  <small id="lockMsg" role="alert"></small>
-</form>
 
 <div class="stage"><div class="book" id="book"></div></div>
 <nav class="nav">
@@ -168,7 +172,10 @@ textarea.body::placeholder{color:#c9c7c0}
 <script>
 const KEY = 'notebook.v1';        // browser copy of the notebook
 const PEND = 'notebook.pending';  // edits not yet stored on the server (survives closing the tab)
-const PASS = 'notebook.key';      // notebook password for the online version
+const SESSION = 'notebook.session'; // unlocked code + expiry; sessionStorage, so closing the tab locks again
+const SESSION_MS = 4 * 60 * 60 * 1000;
+const CODE_HASH = '201f1ce5601a4171ab7bb4e9a1ae0bfbca038940622507369cf316bed07b079b'; // sha256('note:' + code), same as lib/notes.js
+localStorage.removeItem('notebook.key'); // old password storage
 const book = document.getElementById('book'), info = document.getElementById('info'), statusEl = document.getElementById('status');
 let notes = [], cur = 0, busy = false, q = '', filter = 'all', tocRefresh = () => {};
 let online = true, saving = false, timer = null, changed = new Set(), deleted = new Set();
@@ -217,7 +224,7 @@ function merge(current, patch) {
 
 async function api(method, body) {
   const r = await fetch('/api/notes', { method, cache: 'no-store', body: body && JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json', 'x-note-key': localStorage.getItem(PASS) || '' } });
+    headers: { 'Content-Type': 'application/json', 'x-note-key': sessionKey() || '' } });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error || 'บันทึกไม่สำเร็จ'), { status: r.status });
   return data;
@@ -242,7 +249,7 @@ async function flush() {
     if (!pending()) adopt(merged);
   } catch (e) {
     sent.changed.forEach(n => changed.add(n.id)); sent.deleted.forEach(id => deleted.add(id));
-    if (e.status === 401) { localStorage.removeItem(PASS); showError('รหัสไม่ถูกต้อง รีเฟรชหน้าแล้วใส่รหัสใหม่'); }
+    if (e.status === 401) lock(true, 'ใส่รหัสอีกครั้ง');
     else { retry = 5000; showError(e instanceof TypeError ? 'บันทึกไม่ได้ กำลังลองใหม่…' : e.message); }
   }
   saving = false;
@@ -260,7 +267,9 @@ function adopt(list) {
 }
 
 async function pull() {
-  if (!online || saving || pending() || document.body.classList.contains('locked')) return;
+  if (document.body.classList.contains('locked')) return;
+  if (!sessionKey()) return lock(true, 'หมดเวลา ใส่รหัสอีกครั้ง'); // e.g. the 4 hours ran out while the computer slept
+  if (!online || saving || pending()) return;
   try { adopt(await api('GET')); } catch {}
 }
 
@@ -270,14 +279,13 @@ async function boot() {
   online = true;
   try {
     const server = await api('GET');
-    lock(false);
     if (!server.length && local.length && !p.deleted.length) p.changed = local.map(n => n.id); // first run: upload notes kept in this browser
     changed = new Set(p.changed); deleted = new Set(p.deleted);
     notes = merge(server, { changed: local.filter(n => changed.has(n.id)), deleted: p.deleted });
     persist();
     if (pending()) flush();
   } catch (e) {
-    if (e.status === 401) { lock(true, localStorage.getItem(PASS) ? 'รหัสไม่ถูกต้อง' : ''); return; }
+    if (e.status === 401) return lock(true, 'ใส่รหัสอีกครั้ง');
     online = false; notes = local;
     changed = new Set(p.changed); deleted = new Set(p.deleted);
     showError(e.status === 500 ? e.message : 'บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น');
@@ -285,19 +293,73 @@ async function boot() {
   render();
 }
 
-const lockForm = document.getElementById('lock'), lockInput = document.getElementById('lockInput');
+/* ---------- 6-digit lock ---------- */
+const codeBox = document.getElementById('code'), lockMsg = document.getElementById('lockMsg');
+const boxes = [...Array(6)].map((_, i) => codeBox.appendChild(h('input', {
+  type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 6, 'aria-label': `หลักที่ ${i + 1}` })));
+let lockTimer = null;
+
+function sessionKey() {
+  const s = readSession();
+  return s && s.until > Date.now() ? s.key : null;
+}
+function readSession() { try { return JSON.parse(sessionStorage.getItem(SESSION)); } catch { return null; } }
+
 function lock(on, msg = '') {
   document.body.classList.toggle('locked', on);
-  lockForm.hidden = !on;
-  document.getElementById('lockMsg').textContent = msg;
-  if (on) lockInput.focus();
+  document.getElementById('lock').hidden = !on;
+  lockMsg.textContent = msg;
+  if (!on) return;
+  clearTimeout(lockTimer);
+  sessionStorage.removeItem(SESSION);
+  document.body.classList.remove('is-open');
+  boxes.forEach(b => b.value = '');
+  boxes[0].focus();
 }
-lockForm.onsubmit = e => {
-  e.preventDefault();
-  localStorage.setItem(PASS, lockInput.value);
-  lockInput.value = '';
-  boot();
-};
+
+function unlock(code) {
+  sessionStorage.setItem(SESSION, JSON.stringify({ key: code, until: Date.now() + SESSION_MS }));
+  lock(false);
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => lock(true, 'หมดเวลา ใส่รหัสอีกครั้ง'), SESSION_MS);
+}
+
+async function sha256(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); // needs https or localhost
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function tryCode() {
+  const code = boxes.map(b => b.value).join('');
+  if (!/^\d{6}$/.test(code)) return;
+  if (await sha256('note:' + code) !== CODE_HASH) {
+    lockMsg.textContent = 'รหัสไม่ถูกต้อง';
+    codeBox.classList.remove('shake'); void codeBox.offsetWidth; codeBox.classList.add('shake');
+    boxes.forEach(b => b.value = '');
+    return boxes[0].focus();
+  }
+  unlock(code);
+  await boot();
+  openBook();
+}
+
+boxes.forEach((b, i) => {
+  b.addEventListener('input', () => {
+    const digits = b.value.replace(/\D/g, '');
+    b.value = '';
+    // typing one digit fills this box; pasting several fills the boxes from here on
+    [...digits].slice(0, 6 - i).forEach((d, k) => boxes[i + k].value = d);
+    const next = boxes.find(x => !x.value);
+    if (next) next.focus(); else tryCode();
+    if (digits) lockMsg.textContent = '';
+  });
+  b.addEventListener('keydown', e => {
+    if (e.key === 'Backspace' && !b.value && i > 0) { boxes[i - 1].value = ''; boxes[i - 1].focus(); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' && i > 0) boxes[i - 1].focus();
+    if (e.key === 'ArrowRight' && i < 5) boxes[i + 1].focus();
+  });
+  b.addEventListener('focus', () => b.select());
+});
 
 /* ---------- pages ---------- */
 function pageEl(i, side) {
@@ -419,7 +481,7 @@ function flip(dir, after) {
 /* ---------- open / close the cover ---------- */
 const cover = document.getElementById('cover');
 function openBook() {
-  if (document.body.classList.contains('locked')) return lockInput.focus();
+  if (document.body.classList.contains('locked')) return (boxes.find(b => !b.value) || boxes[0]).focus();
   if (isOpen() || cover.classList.contains('opening')) return;
   cover.classList.add('opening');
   setTimeout(() => { document.body.classList.add('is-open'); cover.classList.remove('opening'); }, reduced() ? 0 : 650);
@@ -451,7 +513,9 @@ book.addEventListener('touchend', e => {
 });
 let lastPer = per();
 addEventListener('resize', () => { if (per() !== lastPer) { lastPer = per(); cur = Math.floor(cur / lastPer) * lastPer; render(); } });
-boot();
+const s0 = readSession();
+if (sessionKey()) { lockTimer = setTimeout(() => lock(true, 'หมดเวลา ใส่รหัสอีกครั้ง'), s0.until - Date.now()); boot(); }
+else lock(true);
 </script>
 </body>
 </html>

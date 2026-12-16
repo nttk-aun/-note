@@ -3,7 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { fromXlsx, toXlsx, parsePatch, merge } = require('./lib/notes');
+const { fromXlsx, toXlsx, parsePatch, merge, checkKey } = require('./lib/notes');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -27,6 +27,7 @@ let queue = Promise.resolve(); // one read-merge-write at a time
 http.createServer(async (req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   try {
+    if (url === '/api/notes' && !checkKey(req.headers['x-note-key'])) return send(res, 401, { error: 'รหัสไม่ถูกต้อง' });
     if (url === '/api/notes' && req.method === 'GET') return send(res, 200, await readNotes());
     if (url === '/api/notes' && req.method === 'PUT') {
       let raw = '';

@@ -19,3 +19,9 @@ test('xlsx round trip keeps Thai text and line breaks', async () => {
   const notes = [{ ...n('a', Date.UTC(2026, 0, 2, 3, 4)), type: 'song', title: 'ลมหนาว', artist: 'ศิลปิน', key: 'G', body: 'G  D\nเนื้อเพลง' }];
   assert.deepStrictEqual(await fromXlsx(await toXlsx(notes)), notes);
 });
+
+test('checkKey accepts only the notebook code', () => {
+  const { checkKey } = require('../lib/notes');
+  assert.ok(checkKey('411406'));
+  for (const bad of ['411405', '', undefined, '4114060']) assert.ok(!checkKey(bad));
+});

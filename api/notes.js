@@ -1,9 +1,9 @@
 // Vercel function: the notebook stored as one private notes.xlsx in Vercel Blob, shared by every device.
-// Needs BLOB_READ_WRITE_TOKEN (set by connecting a Blob store) and NOTE_PASSWORD (set by you).
+// Needs BLOB_READ_WRITE_TOKEN (set by connecting a Blob store). Requests carry the notebook code in x-note-key.
 const fs = require('fs');
 const path = require('path');
 const { get, put, BlobPreconditionFailedError } = require('@vercel/blob');
-const { fromXlsx, toXlsx, parsePatch, merge } = require('../lib/notes');
+const { fromXlsx, toXlsx, parsePatch, merge, checkKey } = require('../lib/notes');
 
 const NAME = 'notes.xlsx';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -19,9 +19,7 @@ async function load() {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const pass = process.env.NOTE_PASSWORD;
-  if (!pass) return res.status(500).json({ error: 'ยังไม่ได้ตั้งรหัสสมุด (NOTE_PASSWORD) ใน Vercel' });
-  if (req.headers['x-note-key'] !== pass) return res.status(401).json({ error: 'รหัสไม่ถูกต้อง' });
+  if (!checkKey(req.headers['x-note-key'])) return res.status(401).json({ error: 'รหัสไม่ถูกต้อง' });
   try {
     if (req.method === 'GET') return res.status(200).json((await load()).notes);
     if (req.method !== 'PUT') return res.status(405).json({ error: 'method not allowed' });
