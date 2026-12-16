@@ -4,7 +4,8 @@
   "description": "สมุดจดแบบหนังสือ เก็บข้อมูลใน data/notes.xlsx",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "repository": {
     "type": "git",
@@ -15,6 +16,7 @@
   },
   "homepage": "https://github.com/nttk-aun/-note#readme",
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "exceljs": "^4.4.0"
   },
   "private": true

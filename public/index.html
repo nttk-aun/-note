@@ -40,6 +40,12 @@ button{font:inherit;cursor:pointer;color:inherit}
   background:linear-gradient(90deg,#2b2b2b,#141414 55%,#0b0b0b);filter:drop-shadow(5px 7px 6px rgba(0,0,0,.18))}
 .pencil::before{content:"";position:absolute;bottom:100%;left:0;width:11px;height:30px;background:linear-gradient(90deg,#333,#161616 60%);clip-path:polygon(50% 0,100% 100%,0 100%)}
 .hint{position:fixed;bottom:28px;left:0;right:0;text-align:center}
+.lock{position:fixed;bottom:22px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+.lock[hidden],body.locked .hint{display:none}
+.lock input{border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;font-size:15px;padding:6px 2px;width:180px;text-align:center}
+.lock input:focus{outline:none}
+.lock button{border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:7px 18px;font-size:14px}
+.lock small{width:100%;text-align:center;color:#a8402f;font-size:13px;min-height:1.2em}
 body.is-open .closed,body.is-open .hint,body:not(.is-open) .stage,body:not(.is-open) .nav{display:none}
 body.is-open .stage{animation:rise .5s ease-out}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.985)}}
@@ -143,6 +149,11 @@ textarea.body::placeholder{color:#c9c7c0}
   <div class="pencil" aria-hidden="true"></div>
 </div>
 <div class="hint kicker">แตะเพื่อเปิด</div>
+<form class="lock" id="lock" hidden>
+  <input id="lockInput" type="password" placeholder="รหัสสมุด" aria-label="รหัสสมุด" autocomplete="current-password">
+  <button>เปิด</button>
+  <small id="lockMsg" role="alert"></small>
+</form>
 
 <div class="stage"><div class="book" id="book"></div></div>
 <nav class="nav">
@@ -155,10 +166,12 @@ textarea.body::placeholder{color:#c9c7c0}
 </nav>
 <div class="status" id="status" role="status" hidden></div>
 <script>
-const KEY = 'notebook.v1'; // browser copy: safety net if the server is down
+const KEY = 'notebook.v1';        // browser copy of the notebook
+const PEND = 'notebook.pending';  // edits not yet stored on the server (survives closing the tab)
+const PASS = 'notebook.key';      // notebook password for the online version
 const book = document.getElementById('book'), info = document.getElementById('info'), statusEl = document.getElementById('status');
 let notes = [], cur = 0, busy = false, q = '', filter = 'all', tocRefresh = () => {};
-let online = true, dirty = false, saving = false, timer = null;
+let online = true, saving = false, timer = null, changed = new Set(), deleted = new Set();
 
 const per = () => matchMedia('(max-width:760px)').matches ? 1 : 2;
 const count = () => notes.length + 1; // page 0 = สารบัญ, page i = notes[i-1]
@@ -180,49 +193,111 @@ function h(tag, props = {}, ...kids) {
   return e;
 }
 
-/* ---------- saving (to data/notes.xlsx through server.js) ---------- */
+/* ---------- sync: server.js (data/notes.xlsx) locally, api/notes.js (Vercel Blob) online ---------- */
 // only problems are shown; a normal save is silent
 function showError(msg) { statusEl.textContent = msg || ''; statusEl.hidden = !msg; }
-
-function save() {
+const pending = () => changed.size > 0 || deleted.size > 0;
+const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+function persist() {
   localStorage.setItem(KEY, JSON.stringify(notes));
+  localStorage.setItem(PEND, JSON.stringify({ changed: [...changed], deleted: [...deleted] }));
+}
+
+// same rule as lib/notes.js merge(): deleted pages go, the newer edit of a page wins, new pages are appended
+function merge(current, patch) {
+  const gone = new Set(patch.deleted), incoming = new Map(patch.changed.map(n => [n.id, n]));
+  const out = current.filter(n => !gone.has(n.id)).map(n => {
+    const c = incoming.get(n.id);
+    if (!c) return n;
+    incoming.delete(n.id);
+    return c.updated >= n.updated ? c : n;
+  });
+  return out.concat([...incoming.values()].filter(n => !gone.has(n.id)));
+}
+
+async function api(method, body) {
+  const r = await fetch('/api/notes', { method, cache: 'no-store', body: body && JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', 'x-note-key': localStorage.getItem(PASS) || '' } });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'บันทึกไม่สำเร็จ'), { status: r.status });
+  return data;
+}
+
+function save(id) {
+  if (id) changed.add(id);
+  persist();
   if (!online) return;
-  dirty = true;
   clearTimeout(timer); timer = setTimeout(flush, 600);
 }
 
 async function flush() {
-  if (!online || saving || !dirty) return;
+  if (!online || saving || !pending()) return;
   clearTimeout(timer);
-  saving = true; dirty = false;
+  const sent = { changed: notes.filter(n => changed.has(n.id)), deleted: [...deleted] };
+  changed = new Set(); deleted = new Set(); saving = true;
   let retry = 0;
   try {
-    const r = await fetch('/api/notes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(notes) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'บันทึกไม่สำเร็จ');
+    const merged = await api('PUT', sent);
     showError('');
+    if (!pending()) adopt(merged);
   } catch (e) {
-    dirty = true; retry = 5000;
-    showError(e instanceof TypeError ? 'บันทึกไม่ได้ กำลังลองใหม่…' : e.message);
+    sent.changed.forEach(n => changed.add(n.id)); sent.deleted.forEach(id => deleted.add(id));
+    if (e.status === 401) { localStorage.removeItem(PASS); showError('รหัสไม่ถูกต้อง รีเฟรชหน้าแล้วใส่รหัสใหม่'); }
+    else { retry = 5000; showError(e instanceof TypeError ? 'บันทึกไม่ได้ กำลังลองใหม่…' : e.message); }
   }
   saving = false;
-  if (dirty) timer = setTimeout(flush, retry || 600);
+  persist();
+  if (pending() && (retry || !statusEl.textContent)) timer = setTimeout(flush, retry || 600);
+}
+
+// take the server's copy (edits from other devices) unless the user is in the middle of typing
+function adopt(list) {
+  if (JSON.stringify(list) === JSON.stringify(notes) || typing(document.activeElement)) return;
+  notes = list;
+  persist();
+  cur = Math.min(cur, lastStart());
+  render();
+}
+
+async function pull() {
+  if (!online || saving || pending() || document.body.classList.contains('locked')) return;
+  try { adopt(await api('GET')); } catch {}
 }
 
 async function boot() {
-  let local = [];
-  try { local = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+  const local = Array.isArray(readJSON(KEY, [])) ? readJSON(KEY, []) : [];
+  const p = { changed: [], deleted: [], ...readJSON(PEND, {}) };
+  online = true;
   try {
-    const r = await fetch('/api/notes', { cache: 'no-store' });
-    if (!r.ok) throw new Error();
-    notes = await r.json();
-    if (!notes.length && local.length) { notes = local; save(); } // first run: move notes kept in this browser into the file
-    else localStorage.setItem(KEY, JSON.stringify(notes));
-  } catch {
-    online = false; notes = Array.isArray(local) ? local : [];
-    showError('บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น');
+    const server = await api('GET');
+    lock(false);
+    if (!server.length && local.length && !p.deleted.length) p.changed = local.map(n => n.id); // first run: upload notes kept in this browser
+    changed = new Set(p.changed); deleted = new Set(p.deleted);
+    notes = merge(server, { changed: local.filter(n => changed.has(n.id)), deleted: p.deleted });
+    persist();
+    if (pending()) flush();
+  } catch (e) {
+    if (e.status === 401) { lock(true, localStorage.getItem(PASS) ? 'รหัสไม่ถูกต้อง' : ''); return; }
+    online = false; notes = local;
+    changed = new Set(p.changed); deleted = new Set(p.deleted);
+    showError(e.status === 500 ? e.message : 'บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น');
   }
   render();
 }
+
+const lockForm = document.getElementById('lock'), lockInput = document.getElementById('lockInput');
+function lock(on, msg = '') {
+  document.body.classList.toggle('locked', on);
+  lockForm.hidden = !on;
+  document.getElementById('lockMsg').textContent = msg;
+  if (on) lockInput.focus();
+}
+lockForm.onsubmit = e => {
+  e.preventDefault();
+  localStorage.setItem(PASS, lockInput.value);
+  lockInput.value = '';
+  boot();
+};
 
 /* ---------- pages ---------- */
 function pageEl(i, side) {
@@ -268,7 +343,7 @@ function tocPage(p) {
 
 function notePage(p, n, i) {
   const song = n.type === 'song';
-  const set = k => e => { n[k] = e.target.value; n.updated = Date.now(); save(); if (k === 'title' || k === 'artist') tocRefresh(); };
+  const set = k => e => { n[k] = e.target.value; n.updated = Date.now(); save(n.id); if (k === 'title' || k === 'artist') tocRefresh(); };
   const field = (cls, label, k) => h('label', { className: cls }, label, h('input', { value: n[k] || '', oninput: set(k) }));
   p.append(
     h('div', { className: 'head' },
@@ -283,8 +358,9 @@ function notePage(p, n, i) {
 function blankPage(p) { p.classList.add('blank'); p.append(h('div', { className: 'kicker' }, 'Blank'), h('h2', { className: 'display' }, 'หน้าว่าง'), addButtons()); }
 
 function add(type) {
-  notes.push({ id: uid(), type, title: '', artist: '', key: '', body: '', updated: Date.now() });
-  save();
+  const id = uid();
+  notes.push({ id, type, title: '', artist: '', key: '', body: '', updated: Date.now() });
+  save(id);
   goTo(notes.length, true);
 }
 
@@ -292,6 +368,7 @@ function del(i) {
   const n = notes[i - 1];
   if (!confirm(`ลบ "${n.title || 'ไม่มีชื่อ'}"? ลบแล้วกู้คืนไม่ได้`)) return;
   notes.splice(i - 1, 1);
+  changed.delete(n.id); deleted.add(n.id);
   save();
   cur = Math.min(cur, lastStart());
   render();
@@ -342,6 +419,7 @@ function flip(dir, after) {
 /* ---------- open / close the cover ---------- */
 const cover = document.getElementById('cover');
 function openBook() {
+  if (document.body.classList.contains('locked')) return lockInput.focus();
   if (isOpen() || cover.classList.contains('opening')) return;
   cover.classList.add('opening');
   setTimeout(() => { document.body.classList.add('is-open'); cover.classList.remove('opening'); }, reduced() ? 0 : 650);
@@ -361,7 +439,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') flip(1);
   if (e.key === 'ArrowLeft') flip(-1);
 });
-addEventListener('beforeunload', e => { if (dirty || saving) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (pending() || saving) e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+addEventListener('focus', pull);
 let sx = null;
 book.addEventListener('touchstart', e => { sx = typing(e.target) ? null : e.touches[0].clientX; }, { passive: true });
 book.addEventListener('touchend', e => {

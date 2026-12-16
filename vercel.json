@@ -1,3 +1,6 @@
 {
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "functions": {
+    "api/notes.js": { "includeFiles": "data/notes.xlsx" }
+  }
 }
