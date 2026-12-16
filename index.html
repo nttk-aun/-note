@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สมุดจด</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&family=Sriracha&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#fbf6ea;--ink:#2b2a33;--muted:#8a8170;--line:#e4d9c2;--accent:#b3472d;--cover:#5a2e22;--lh:30px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(circle at 50% 30%,#4a3b33,#1e1814);font-family:Sarabun,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;min-height:100vh}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.book{position:relative;width:min(1100px,96vw);height:min(740px,84vh);display:flex;perspective:2400px;background:var(--cover);padding:12px;border-radius:10px;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.book.one{width:min(560px,96vw)}
+.page{flex:1;min-width:0;position:relative;background:var(--paper);overflow:hidden;display:flex;flex-direction:column;padding:26px 32px 42px}
+.page.left{border-radius:6px 0 0 6px;box-shadow:inset -22px 0 30px -20px rgba(0,0,0,.35)}
+.page.right{border-radius:0 6px 6px 0;box-shadow:inset 22px 0 30px -20px rgba(0,0,0,.35)}
+.page.single{border-radius:6px;box-shadow:inset 22px 0 30px -22px rgba(0,0,0,.3)}
+.pno{position:absolute;bottom:14px;color:var(--muted);font-size:14px}
+.left .pno{left:32px}.right .pno{right:32px}.single .pno{left:0;right:0;text-align:center}
+
+/* flipping leaf */
+.leaf{position:absolute;top:12px;bottom:12px;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.45,.05,.3,1);z-index:5}
+.leaf.fwd{left:50%;right:12px;transform-origin:left center}
+.leaf.fwd.go{transform:rotateY(-180deg)}
+.leaf.back{left:12px;right:50%;transform-origin:right center}
+.leaf.back.go{transform:rotateY(180deg)}
+.one .leaf.fwd,.leaf.in{left:12px;right:12px;transform-origin:left center}
+.leaf.in{transform:rotateY(-180deg)}
+.leaf.in.go{transform:rotateY(0)}
+.face{position:absolute;inset:0;backface-visibility:hidden;display:flex}
+.face.backf{transform:rotateY(180deg)}
+.face .page{pointer-events:none}
+
+/* table of contents */
+.page h1{font-family:Sriracha,cursive;font-weight:400;color:var(--accent);margin:0 0 10px;font-size:36px;text-align:center}
+.search{border:0;border-bottom:1px solid var(--line);background:transparent;font:inherit;padding:6px 2px;margin-bottom:6px}
+.toc{list-style:none;margin:6px 0;padding:0;flex:1;overflow:auto}
+.toc button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:baseline;gap:6px;width:100%;padding:5px 4px;border-radius:4px;font-size:17px}
+.toc button:hover{background:rgba(179,71,45,.08)}
+.toc button:focus-visible{outline:2px solid var(--accent)}
+.toc .ico{color:var(--accent);width:1.2em}
+.toc .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.toc .a{color:var(--muted);font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc .dots{flex:1;min-width:16px;border-bottom:2px dotted var(--line);transform:translateY(-4px)}
+.toc .num{color:var(--muted)}
+.toc .empty{color:var(--muted);text-align:center;padding:24px 0}
+.add{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.add button{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:20px;padding:6px 16px}
+.add button:hover{background:var(--accent);color:#fff}
+.io{display:flex;gap:14px;justify-content:center;margin-top:10px}
+.io button{border:0;background:none;color:var(--muted);text-decoration:underline;font-size:14px}
+
+/* note page */
+.head{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted)}
+.del{border:0;background:none;color:var(--muted);font-size:14px}
+.del:hover{color:var(--accent)}
+.title{font-family:Sriracha,cursive;font-size:28px;border:0;background:transparent;color:var(--ink);padding:4px 0;width:100%}
+.meta{display:flex;gap:10px;margin-bottom:4px}
+.meta input{border:0;border-bottom:1px solid var(--line);background:transparent;font:inherit;color:var(--muted);padding:2px 0;flex:1;min-width:0}
+.meta .key{flex:0 0 70px}
+textarea.body{flex:1;resize:none;border:0;outline:0;padding:0;margin-top:6px;color:var(--ink);font-family:inherit;font-size:17px;line-height:var(--lh);white-space:pre-wrap;
+  background:transparent repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px),var(--line) calc(var(--lh) - 1px) var(--lh));background-attachment:local}
+.blank{justify-content:center;align-items:center;color:var(--muted)}
+.blank p{font-family:Sriracha,cursive;font-size:22px}
+
+.nav{display:flex;align-items:center;gap:12px;color:#e9dcc6}
+.nav button{background:rgba(255,255,255,.1);color:#f4ead8;border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:6px 16px}
+.nav button:disabled{opacity:.3;cursor:default}
+#info{min-width:150px;text-align:center;font-size:14px}
+@media (prefers-reduced-motion:reduce){.leaf{transition:none}}
+</style>
+</head>
+<body>
+<div class="book" id="book"></div>
+<nav class="nav">
+  <button id="prev" aria-label="หน้าก่อน">‹</button>
+  <button id="home">สารบัญ</button>
+  <span id="info" aria-live="polite"></span>
+  <button id="next" aria-label="หน้าถัดไป">›</button>
+</nav>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+const KEY = 'notebook.v1';
+const book = document.getElementById('book'), info = document.getElementById('info'), fileIn = document.getElementById('file');
+let notes = load(), cur = 0, busy = false, q = '', tocRefresh = () => {};
+
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } }
+function save() { localStorage.setItem(KEY, JSON.stringify(notes)); }
+const per = () => matchMedia('(max-width:760px)').matches ? 1 : 2;
+const count = () => notes.length + 1; // page 0 = สารบัญ, page i = notes[i-1]
+const lastStart = () => Math.floor(count() / per()) * per(); // last spread may hold the blank "add" page
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
+const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+  return e;
+}
+
+function pageEl(i, side) {
+  const p = h('div', { className: 'page ' + side });
+  p.dataset.i = i;
+  if (i === 0) tocPage(p);
+  else if (i < count()) notePage(p, notes[i - 1], i);
+  else if (i === count()) blankPage(p);
+  return p;
+}
+
+const addButtons = () => h('div', { className: 'add' },
+  h('button', { onclick: () => add('song') }, '+ เพลงใหม่'),
+  h('button', { onclick: () => add('note') }, '+ บันทึกใหม่'));
+
+function tocPage(p) {
+  const list = h('ol', { className: 'toc' });
+  const fill = () => {
+    const s = q.trim().toLowerCase();
+    list.replaceChildren(...notes.map((n, k) => [n, k])
+      .filter(([n]) => !s || [n.title, n.artist, n.body].join(' ').toLowerCase().includes(s))
+      .map(([n, k]) => h('li', {}, h('button', { onclick: () => goTo(k + 1) },
+        h('span', { className: 'ico' }, n.type === 'song' ? '♪' : '✎'),
+        h('span', { className: 't' }, n.title || 'ไม่มีชื่อ'),
+        n.artist ? h('span', { className: 'a' }, '— ' + n.artist) : null,
+        h('span', { className: 'dots' }),
+        h('span', { className: 'num' }, String(k + 1))))));
+    if (!list.children.length) list.append(h('li', { className: 'empty' }, notes.length ? 'ไม่พบ' : 'ยังไม่มีหน้า กดปุ่มด้านล่างเพื่อเริ่มจด'));
+  };
+  fill();
+  tocRefresh = fill;
+  p.append(h('h1', {}, 'สารบัญ'),
+    h('input', { className: 'search', type: 'search', placeholder: 'ค้นหา…', 'aria-label': 'ค้นหา', value: q, oninput: e => { q = e.target.value; fill(); } }),
+    list, addButtons(),
+    h('div', { className: 'io' },
+      h('button', { onclick: exportData }, 'ส่งออก (สำรองไฟล์)'),
+      h('button', { onclick: () => fileIn.click() }, 'นำเข้า')));
+}
+
+function notePage(p, n, i) {
+  const song = n.type === 'song';
+  const set = k => e => { n[k] = e.target.value; n.updated = Date.now(); save(); if (k !== 'body' && k !== 'key') tocRefresh(); };
+  const inp = (cls, ph, k) => h('input', { className: cls, placeholder: ph, 'aria-label': ph, value: n[k] || '', oninput: set(k) });
+  p.append(
+    h('div', { className: 'head' },
+      h('span', {}, song ? '♪ เพลง' : '✎ บันทึก'),
+      h('button', { className: 'del', title: 'ลบหน้านี้', onclick: () => del(i) }, 'ลบหน้านี้')),
+    inp('title', song ? 'ชื่อเพลง' : 'หัวข้อ', 'title'),
+    song ? h('div', { className: 'meta' }, inp('', 'ศิลปิน', 'artist'), inp('key', 'คีย์', 'key')) : null,
+    h('textarea', { className: 'body', placeholder: song ? 'เนื้อเพลง / คอร์ด…' : 'เขียนอะไรก็ได้…', 'aria-label': 'เนื้อหา', value: n.body || '', oninput: set('body') }),
+    h('div', { className: 'pno' }, String(i)));
+}
+
+function blankPage(p) { p.classList.add('blank'); p.append(h('p', {}, 'หน้าว่าง'), addButtons()); }
+
+function add(type) {
+  notes.push({ id: uid(), type, title: '', artist: '', key: '', body: '', updated: Date.now() });
+  save();
+  goTo(notes.length, true);
+}
+
+function del(i) {
+  const n = notes[i - 1];
+  if (!confirm(`ลบ "${n.title || 'ไม่มีชื่อ'}"? ลบแล้วกู้คืนไม่ได้`)) return;
+  notes.splice(i - 1, 1);
+  save();
+  cur = Math.min(cur, lastStart());
+  render();
+}
+
+const slots = start => per() === 1 ? [[start, 'single']] : [[start, 'left'], [start + 1, 'right']];
+
+function render() {
+  book.className = 'book' + (per() === 1 ? ' one' : '');
+  book.replaceChildren(...slots(cur).map(([i, s]) => pageEl(i, s)));
+  const labels = slots(cur).filter(([i]) => i < count()).map(([i]) => i === 0 ? 'สารบัญ' : 'หน้า ' + i);
+  info.textContent = (labels.join(' – ') || 'หน้าว่าง') + ` · ${notes.length} หน้า`;
+  document.getElementById('prev').disabled = cur <= 0;
+  document.getElementById('next').disabled = cur >= lastStart();
+}
+
+function goTo(i, focus) {
+  const t = Math.floor(i / per()) * per();
+  const done = () => { if (focus) book.querySelector(`.page[data-i="${i}"] .title`)?.focus(); };
+  if (t !== cur && Math.abs(t - cur) === per()) return flip(Math.sign(t - cur), done);
+  cur = t; render(); done();
+}
+
+function flip(dir, after) {
+  const P = per(), from = cur, to = cur + dir * P;
+  if (busy || to < 0 || to > lastStart()) return;
+  if (reduced()) { cur = to; render(); after?.(); return; }
+  busy = true;
+  let base, front, back = null, cls;
+  if (P === 2 && dir > 0) { base = [[from, 'left'], [to + 1, 'right']]; front = [from + 1, 'right']; back = [to, 'left']; cls = 'fwd'; }
+  else if (P === 2) { base = [[to, 'left'], [from + 1, 'right']]; front = [from, 'left']; back = [to + 1, 'right']; cls = 'back'; }
+  else if (dir > 0) { base = [[to, 'single']]; front = [from, 'single']; cls = 'fwd'; }
+  else { base = [[from, 'single']]; front = [to, 'single']; cls = 'in'; }
+  book.replaceChildren(...base.map(([i, s]) => pageEl(i, s)));
+  const leaf = h('div', { className: 'leaf ' + cls },
+    h('div', { className: 'face front' }, pageEl(...front)),
+    back && h('div', { className: 'face backf' }, pageEl(...back)));
+  book.append(leaf);
+  leaf.getBoundingClientRect(); // commit start transform before animating
+  leaf.classList.add('go');
+  let ended = false;
+  const end = () => { if (ended) return; ended = true; busy = false; cur = to; render(); after?.(); };
+  leaf.addEventListener('transitionend', e => { if (e.target === leaf) end(); });
+  setTimeout(end, 1000); // fallback if transitionend never fires
+}
+
+function exportData() {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' })), download: `notebook-${new Date().toISOString().slice(0, 10)}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+fileIn.onchange = async () => {
+  const f = fileIn.files[0]; fileIn.value = '';
+  if (!f) return;
+  let d;
+  try { d = JSON.parse(await f.text()); } catch { d = null; }
+  if (!Array.isArray(d) || !d.every(n => n && typeof n.title === 'string' && typeof n.body === 'string')) return alert('ไฟล์ไม่ถูกต้อง');
+  if (!confirm(`นำเข้า ${d.length} หน้า แทนที่ของเดิม ${notes.length} หน้า?`)) return;
+  notes = d.map(n => ({ id: n.id || uid(), type: n.type === 'song' ? 'song' : 'note', title: n.title, artist: String(n.artist || ''), key: String(n.key || ''), body: n.body, updated: n.updated || Date.now() }));
+  save(); cur = 0; render();
+};
+
+document.getElementById('prev').onclick = () => flip(-1);
+document.getElementById('next').onclick = () => flip(1);
+document.getElementById('home').onclick = () => goTo(0);
+const typing = t => /^(INPUT|TEXTAREA)$/.test(t.tagName);
+document.addEventListener('keydown', e => {
+  if (typing(e.target)) return;
+  if (e.key === 'ArrowRight') flip(1);
+  if (e.key === 'ArrowLeft') flip(-1);
+});
+let sx = null;
+book.addEventListener('touchstart', e => { sx = typing(e.target) ? null : e.touches[0].clientX; }, { passive: true });
+book.addEventListener('touchend', e => {
+  if (sx == null) return;
+  const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if (Math.abs(dx) > 60) flip(dx < 0 ? 1 : -1);
+});
+let lastPer = per();
+addEventListener('resize', () => { if (per() !== lastPer) { lastPer = per(); cur = Math.floor(cur / lastPer) * lastPer; render(); } });
+render();
+</script>
+</body>
+</html>
